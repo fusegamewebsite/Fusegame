@@ -74,6 +74,13 @@ input{flex:1;font:600 18px Rubik,sans-serif;min-height:52px;padding:0 14px;borde
 .note{font-size:13px;color:var(--soft);margin-top:14px}
 .btnlink{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:14px;font:800 18px Rubik,sans-serif;text-decoration:none}
 .pro{background:var(--spark);color:#2a0a08;font:800 12px Rubik;padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:middle}
+.lbbox{margin:4px 0 18px;padding:16px;border-radius:16px;background:var(--line)}
+.lbbox h3{font:22px/1.1 'Bowlby One',Impact,sans-serif;margin:0 0 10px}
+.lbl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;counter-reset:r}
+.lbl li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:7px 10px;border-radius:10px;background:var(--card);font-weight:600;counter-increment:r}
+.lbl li::before{content:counter(r);color:var(--soft);font-weight:800}
+.lbl li b{font-variant-numeric:tabular-nums}.lbl li.me{background:var(--spark);color:#2a0a08}.lbl li.me::before{color:#2a0a08}
+#lbRank{margin:10px 0 0;font-weight:600}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -148,6 +155,13 @@ input{flex:1;font:600 18px Rubik,sans-serif;min-height:52px;padding:0 14px;borde
   <p class="soft" id="endLbl" style="margin:0"></p>
   <div class="total" id="total"></div>
   <table class="res"><tbody id="resRows"></tbody></table>
+  <div class="lbbox" id="lb" hidden>
+    <h3>Today's leaderboard</h3>
+    <form id="lbForm" autocomplete="off"><input id="nick" maxlength="16" aria-label="Nickname" placeholder="Your nickname" autocapitalize="off" spellcheck="false"><button class="go" type="submit">Submit</button></form>
+    <p class="fb" id="lbMsg" aria-live="polite" style="margin:0"></p>
+    <ol class="lbl" id="lbList"></ol>
+    <p id="lbRank" class="soft"></p>
+  </div>
   <div class="stats" id="stats"></div>
   <div class="row"><button class="go" id="shareBtn">Copy result</button><button id="againBtn">Practice round</button></div>
   <p class="note" id="nextIn"></p>
@@ -336,8 +350,43 @@ function renderEnd(res,total,daily){
   $('shareBtn').hidden=!daily;$('shareBtn').onclick=async()=>{try{await navigator.clipboard.writeText(shareText(res,total));$('shareBtn').textContent='Copied!'}catch(e){$('shareBtn').textContent='Copy blocked'}setTimeout(()=>$('shareBtn').textContent='Copy result',1800)};
   const t=new Date();t.setHours(24,0,0,0);const ms=t-Date.now();
   $('nextIn').textContent=`Next daily fuse in ${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m.`;
+  $('lb').hidden=!daily;$('lbMsg').textContent='';
+  if(daily){lbTotal=total;loadLB()}
   show('end');
 }
+
+// ---- daily leaderboard (Supabase) ----
+const SB_URL='https://xylhlclugbqtljujtnpd.supabase.co/rest/v1/scores';
+const SB_KEY='sb_publishable_ODulRBZAYqJOp8zKOM1S6g_U7f_xDln';
+const sbH=extra=>Object.assign({apikey:SB_KEY,'Content-Type':'application/json'},extra||{});
+function deviceId(){let id=store.get('fuse-device');if(!id){id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16)));store.set('fuse-device',id)}return id}
+let lbTotal=0;
+async function loadLB(){
+  const mine=store.get('fuse-lb-'+DAY);
+  $('lbForm').hidden=!!mine;
+  if(!mine)$('nick').value=store.get('fuse-nick')||'';
+  try{
+    const r=await fetch(`${SB_URL}?select=nickname,score&day=eq.${DAY}&order=score.desc,created_at.asc&limit=20`,{headers:sbH()});
+    if(!r.ok)throw 0;const rows=await r.json();
+    let marked=false;
+    $('lbList').innerHTML=rows.length?rows.map(x=>{const me=mine&&!marked&&x.nickname===mine.nick&&x.score===mine.score;if(me)marked=true;return`<li class="${me?'me':''}"><span>${esc(x.nickname)}</span><b>${x.score}</b></li>`}).join(''):'<li style="grid-template-columns:1fr"><span class="soft">No scores yet today. Be the first!</span></li>';
+    if(mine){
+      const c=async q=>{const x=await fetch(`${SB_URL}?select=id&day=eq.${DAY}${q}`,{headers:sbH({Prefer:'count=exact',Range:'0-0'})});const m=(x.headers.get('content-range')||'').split('/')[1];return parseInt(m,10)||0};
+      const [above,all]=await Promise.all([c('&score=gt.'+mine.score),c('')]);
+      $('lbRank').textContent=`You're #${above+1} of ${all} today.`;
+    }else $('lbRank').textContent='';
+  }catch(e){$('lbList').innerHTML='';$('lbMsg').textContent="Leaderboard couldn't load right now.";$('lbMsg').className='fb bad'}
+}
+$('lbForm').addEventListener('submit',async e=>{
+  e.preventDefault();const nick=$('nick').value.trim();
+  if(!/^[A-Za-z0-9 _.-]{2,16}$/.test(nick)){$('lbMsg').textContent='Use 2–16 letters, numbers, spaces, - _ or .';$('lbMsg').className='fb bad';return}
+  $('lbMsg').textContent='Submitting…';$('lbMsg').className='fb';
+  try{
+    const r=await fetch(SB_URL,{method:'POST',headers:sbH({Prefer:'return=minimal'}),body:JSON.stringify({day:DAY,nickname:nick,score:lbTotal,device_id:deviceId()})});
+    if(r.ok||r.status===409){store.set('fuse-nick',nick);store.set('fuse-lb-'+DAY,{nick,score:lbTotal});$('lbMsg').textContent=r.ok?'Score submitted!':'You already submitted today.';loadLB()}
+    else throw 0;
+  }catch(err){$('lbMsg').textContent="Couldn't submit. Check your connection and try again.";$('lbMsg').className='fb bad'}
+});
 const done=store.get('fuse-'+DAY);
 if(done){$('doneNote').hidden=false;$('playDaily').textContent="See today's result"}
 $('playDaily').addEventListener('click',()=>{const d=store.get('fuse-'+DAY);d?renderEnd(d.res,d.total,true):newGame(true)});
