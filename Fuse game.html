@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuse: daily word gamble</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;600;800&display=swap">
+<style>
+/* VOICE: loud, playful, a little dangerous, like a fireworks stand at night.
+   IDEA: a lit fuse running to a rocket. You keep naming answers to grow the pot; bank before it blows.
+   PICTURE: the live game itself: a burning fuse, a rocket, and the pot number big in the middle.
+   COLOUR and TYPE: firecracker red ground, warm white card, spark yellow accent. Bowlby One + Rubik.
+   LAYOUT: one centred column, card holds the game, stacks naturally on a phone. */
+:root{color-scheme:light dark;
+--bg:light-dark(#d92f25,#2b0806);--card:light-dark(#fff9f2,#1c0504);--ink:light-dark(#2a0a08,#ffefe4);
+--soft:light-dark(#7a4a43,#c99a8f);--line:light-dark(#efd9cc,#4a1a15);--spark:#ffd23f;--red:#d92f25;
+--t1:light-dark(#e6ddd5,#5a3a35);--t2:#4a8fe7;--t3:#9b5de5;--t4:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;max-width:560px;margin:0 auto;padding:16px max(4vw,16px) 8px;color:#fff}
+.logo{font:32px/1 'Bowlby One',Impact,sans-serif;letter-spacing:.02em}
+.logo small{font:600 13px Rubik,sans-serif;opacity:.85;margin-left:8px;letter-spacing:0}
+main{max-width:560px;margin:0 auto;padding:0 max(4vw,12px) 40px}
+.card{background:var(--card);border-radius:22px;padding:clamp(18px,5vw,30px);box-shadow:0 18px 0 -8px rgba(0,0,0,.18)}
+h1,h2{font-family:'Bowlby One',Impact,sans-serif;font-weight:400;line-height:1.05;margin:0 0 10px;text-wrap:balance}
+h1{font-size:clamp(32px,9vw,48px)}h2{font-size:clamp(24px,6.5vw,32px)}
+p{margin:0 0 12px}.soft{color:var(--soft)}
+button{font:800 16px Rubik,sans-serif;min-height:48px;padding:0 20px;border-radius:14px;border:0;cursor:pointer;color:var(--ink);background:var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--t2);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--red);color:#fff}.bank{background:var(--spark);color:#2a0a08;width:100%;font-size:18px;min-height:56px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.hero{position:relative;height:150px;margin:6px 0 18px}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.steps{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start}
+.steps b.n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;font-weight:800}
+.tiers{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font:600 14px Rubik;white-space:nowrap}
+.c1{background:var(--t1);color:var(--ink)}.c2{background:var(--t2);color:#fff}.c3{background:var(--t3);color:#fff}.c4{background:var(--t4);color:#2a0a08}
+.chip i{font-style:normal;opacity:.8;font-weight:800}
+/* game */
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:600;color:var(--soft);font-size:14px}
+.prompt{font:clamp(28px,8vw,40px)/1.05 'Bowlby One',Impact,sans-serif;margin:6px 0 14px;text-wrap:balance}
+.fusebox{position:relative;height:64px;margin:0 0 6px}
+.track{position:absolute;left:0;right:58px;top:30px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 9px)}
+.fuse{position:absolute;left:0;top:28px;height:10px;border-radius:5px;background:repeating-linear-gradient(115deg,#8a5a2b 0 5px,#c48a4a 5px 10px);transition:width .1s linear}
+.spark{position:absolute;top:33px;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,var(--spark) 30%,rgba(255,120,30,.6) 55%,transparent 70%);animation:fl .15s infinite alternate}
+@keyframes fl{to{transform:scale(1.35) rotate(25deg)}}
+.rocket{position:absolute;right:0;top:0;width:58px;height:64px}
+.boom .rocket{animation:boom .5s ease-out forwards}@keyframes boom{50%{transform:scale(1.6) rotate(-10deg)}to{transform:scale(0);opacity:0}}
+.secs{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft);margin-bottom:6px}
+.hot .secs{color:var(--red)}
+.pot{text-align:center;margin:4px 0 14px}
+.pot .big{font:clamp(48px,15vw,72px)/1 'Bowlby One',Impact,sans-serif;font-variant-numeric:tabular-nums}
+.pot .sub{font-weight:600;color:var(--soft);font-size:14px}
+.hot .pot .big{animation:pulse .5s infinite alternate}@keyframes pulse{to{transform:scale(1.05)}}
+form{display:flex;gap:8px;margin-bottom:8px}
+input{flex:1;font:600 18px Rubik,sans-serif;min-height:52px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--ink)}
+.fb{min-height:24px;font-weight:600;font-size:15px;margin-bottom:10px}
+.fb.bad{color:var(--red)}
+.shake{animation:sh .3s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.found{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;min-height:30px}
+.found .chip{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.4)}}
+/* summary + results */
+.res{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:15px}
+.res td{padding:9px 4px;border-bottom:1px solid var(--line)}.res td:last-child{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.total{font:clamp(52px,16vw,80px)/1 'Bowlby One',Impact,sans-serif;margin:4px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px;text-align:center}
+.stats div{background:var(--line);border-radius:14px;padding:10px 4px}.stats b{display:block;font-size:24px}
+.stats span{font-size:13px;color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.btnlink{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:14px;font:800 18px Rubik,sans-serif;text-decoration:none}
+.pro{background:var(--spark);color:#2a0a08;font:800 12px Rubik;padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:middle}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="logo">FUSE<small id="dayLbl"></small><span class="pro" id="proBadge" hidden>UNLIMITED</span></div></header>
+<main>
+<section class="card" id="start">
+  <div class="hero" aria-hidden="true"><svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet">
+    <path d="M20 110 C90 60 150 140 220 95 S300 70 315 88" fill="none" stroke="#a8743d" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 4"/>
+    <circle cx="20" cy="110" r="14" fill="#ffd23f" opacity=".5"/><circle cx="20" cy="110" r="6" fill="#fff"/>
+    <g transform="translate(305 18) rotate(18)">
+      <path d="M30 0 L52 28 H8 Z" fill="#ffd23f"/><rect x="8" y="28" width="44" height="78" rx="4" fill="#d92f25"/>
+      <rect x="8" y="50" width="44" height="12" fill="#fff9f2"/><rect x="8" y="28" width="12" height="78" fill="#000" opacity=".12"/>
+      <path d="M8 106 L-4 124 H20 Z M52 106 L64 124 H40 Z" fill="#ffd23f"/>
+    </g></svg></div>
+  <h1>Name it. Push it. Bank it.</h1>
+  <p class="soft">A new 5-round puzzle every day. Obvious answers are cheap. Rare ones are gold.</p>
+  <ol class="steps">
+    <li><b class="n">1</b><span>Each round gives you a category and a lit fuse (30 seconds).</span></li>
+    <li><b class="n">2</b><span>Every correct answer adds to your pot, and your multiplier climbs with each one.</span></li>
+    <li><b class="n">3</b><span>Hit <b>Bank</b> to lock in the pot. If the fuse burns out first, it blows up and you get nothing.</span></li>
+  </ol>
+  <div class="tiers"><span class="chip c1">Common <i>10</i></span><span class="chip c2">Uncommon <i>25</i></span><span class="chip c3">Rare <i>50</i></span><span class="chip c4">Long shot <i>100</i></span></div>
+  <p class="soft" style="font-size:14px">Wrong answers cost 2 seconds.</p>
+  <div class="row"><button class="go" id="playDaily">Play today's fuse</button><button id="playPractice">Practice</button></div>
+  <p class="note" id="doneNote" hidden>You've played today. Tap to see your result, or practice.</p>
+</section>
+
+<section class="card" id="game" hidden>
+  <div class="top"><span id="rLbl"></span><span id="modeLbl"></span></div>
+  <div class="prompt" id="prompt"></div>
+  <div class="fusebox" id="fusebox">
+    <div class="track"></div><div class="fuse" id="fuse"></div><div class="spark" id="spark"></div>
+    <svg class="rocket" viewBox="0 0 58 64" aria-hidden="true"><g transform="rotate(90 29 32)"><path d="M29 6 L41 20 H17 Z" fill="#ffd23f"/><rect x="17" y="20" width="24" height="32" rx="3" fill="#d92f25"/><rect x="17" y="30" width="24" height="6" fill="#fff9f2"/><path d="M17 52 L11 60 H23 Z M41 52 L47 60 H35 Z" fill="#ffd23f"/></g></svg>
+  </div>
+  <div class="secs" id="secs"></div>
+  <div class="pot"><div class="big" id="pot">0</div><div class="sub" id="potSub">Name your first answer to light the pot</div></div>
+  <form id="f" autocomplete="off"><input id="ans" aria-label="Your answer" placeholder="Type an answer" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="go" type="submit">Go</button></form>
+  <div class="fb" id="fb" aria-live="polite"></div>
+  <button class="bank" id="bankBtn" disabled>Bank it</button>
+  <div class="found" id="found"></div>
+</section>
+
+<section class="card" id="sum" hidden>
+  <h2 id="sumT"></h2><p id="sumP" class="soft"></p>
+  <p style="font-weight:600;margin-bottom:6px">Long shots you could have named:</p>
+  <div class="found" id="missed" style="margin:0 0 18px"></div>
+  <button class="go" id="nextBtn" style="width:100%"></button>
+</section>
+
+<section class="card" id="pay" hidden>
+  <div class="hero" aria-hidden="true" style="height:110px"><svg viewBox="0 0 400 110" preserveAspectRatio="xMidYMid meet">
+    <g fill="#ffd23f"><circle cx="70" cy="40" r="6"/><circle cx="330" cy="30" r="5"/><circle cx="300" cy="85" r="4"/><circle cx="105" cy="88" r="4"/></g>
+    <g transform="translate(200 55) rotate(90)"><path d="M0 -50 L20 -25 H-20 Z" fill="#ffd23f"/><rect x="-20" y="-25" width="40" height="52" rx="4" fill="#d92f25"/><rect x="-20" y="-8" width="40" height="10" fill="#fff9f2"/></g>
+    <path d="M20 55 H150" stroke="#a8743d" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 4"/></svg></div>
+  <h2>Go unlimited</h2>
+  <p><span class="total" style="font-size:56px;display:inline">$1</span> <span class="soft">once. Yours forever.</span></p>
+  <ul class="steps" style="margin-bottom:16px">
+    <li><b class="n">✓</b><span>Unlimited practice rounds, every day</span></li>
+    <li><b class="n">✓</b><span>No waiting for tomorrow's fuse</span></li>
+    <li><b class="n">✓</b><span>The daily puzzle stays free for everyone</span></li>
+  </ul>
+  <a class="btnlink go" id="buyLink" href="#" target="_blank" rel="noopener">Unlock for $1</a>
+  <p class="fb" id="payMsg" aria-live="polite" style="margin-top:10px"></p>
+  <p class="soft" style="font-size:14px;margin:6px 0">Already paid? Enter the code from your receipt.</p>
+  <form id="codeForm" autocomplete="off"><input id="code" aria-label="Unlock code" placeholder="FUSE-XXXXXX-XXXXXX" autocapitalize="characters" spellcheck="false"><button type="submit">Unlock</button></form>
+  <button id="payBack" style="width:100%;margin-top:6px">Back</button>
+</section>
+
+<section class="card" id="end" hidden>
+  <p class="soft" id="endLbl" style="margin:0"></p>
+  <div class="total" id="total"></div>
+  <table class="res"><tbody id="resRows"></tbody></table>
+  <div class="stats" id="stats"></div>
+  <div class="row"><button class="go" id="shareBtn">Copy result</button><button id="againBtn">Practice round</button></div>
+  <p class="note" id="nextIn"></p>
+</section>
+</main>
+
+<script>
+{
+const CATS=[
+{n:'Fruits',t:['apple,banana,orange,grape,strawberry,watermelon,pineapple,mango,peach,pear,cherry,lemon','kiwi,blueberry,raspberry,plum,lime,coconut,pomegranate,cantaloupe,apricot,grapefruit,papaya,blackberry,nectarine','fig,date,guava,lychee/litchi,passion fruit,dragon fruit/pitaya,persimmon,tangerine,cranberry,clementine,honeydew,star fruit/carambola,gooseberry,plantain','durian,rambutan,mangosteen,jackfruit,kumquat,loquat,quince,feijoa,jabuticaba,cherimoya,ackee,salak,pawpaw,longan,medlar,yuzu,soursop,tamarind']},
+{n:'Countries in Africa',t:['Egypt,Nigeria,South Africa,Kenya,Ethiopia,Morocco','Ghana,Algeria,Tanzania,Uganda,Zimbabwe,Somalia,Sudan,Libya,Tunisia,Senegal,Madagascar,DR Congo/DRC/Democratic Republic of the Congo/Congo','Angola,Mali,Niger,Chad,Cameroon,Rwanda,Zambia,Mozambique,Namibia,Botswana,Ivory Coast/Cote d\'Ivoire,Liberia,Sierra Leone,South Sudan,Burkina Faso','Eritrea,Djibouti,Burundi,Malawi,Lesotho,Eswatini/Swaziland,Gabon,Togo,Benin,Gambia/The Gambia,Guinea,Guinea-Bissau,Equatorial Guinea,Mauritania,Comoros,Seychelles,Cape Verde/Cabo Verde,Sao Tome and Principe,Central African Republic/CAR,Mauritius,Republic of the Congo/Congo-Brazzaville']},
+{n:'Dog breeds',t:['Labrador/Lab/Labrador Retriever,Golden Retriever,German Shepherd,Poodle,Bulldog,Beagle,Chihuahua,Husky/Siberian Husky,Pug','Rottweiler,Dachshund/Wiener Dog,Boxer,Corgi,Pomeranian,Shih Tzu,Great Dane,Doberman,Yorkshire Terrier/Yorkie,Border Collie,Dalmatian,Pit Bull/Pitbull','Maltese,Bichon Frise,Shiba Inu,Akita,Mastiff,Bloodhound,Greyhound,Basset Hound,Cocker Spaniel,Saint Bernard/St Bernard,Newfoundland,Samoyed,Weimaraner,Bernese Mountain Dog,Whippet,Schnauzer','Xoloitzcuintli/Xolo,Basenji,Vizsla,Komondor,Puli,Otterhound,Borzoi,Saluki,Affenpinscher,Lagotto Romagnolo,Leonberger,Kooikerhondje,Schipperke,Catahoula,Azawakh,Bergamasco,Mudi']},
+{n:'Things in a kitchen',t:['Refrigerator/fridge,Oven,Stove,Microwave,Sink,Toaster,Knife,Fork,Spoon,Plate','Blender,Dishwasher,Kettle,Pan/frying pan/skillet,Pot,Cup,Mug,Bowl,Spatula,Cutting Board,Freezer,Coffee Maker,Napkin,Paper Towel','Whisk,Colander,Ladle,Grater,Peeler,Tongs,Rolling Pin,Can Opener,Timer,Apron,Oven Mitt,Measuring Cup,Sponge,Trash Can/bin','Mandoline,Zester,Ramekin,Sieve,Mortar and Pestle/mortar/pestle,Salad Spinner,Baster,Trivet,Dutch Oven,Garlic Press,Ricer,Wok,Corkscrew,Funnel,Thermometer']},
+{n:'Things that are yellow',t:['Banana,Sun,Lemon,Taxi/cab,School Bus','Corn,Sunflower,Cheese,Egg Yolk/yolk,Butter,Canary,Duckling,Pencil,Gold','Mustard,Pineapple,Bee,Daffodil,Tennis Ball,Highlighter,Rubber Duck,Smiley Face,Caution Sign,Hard Hat','Saffron,Turmeric,Buttercup,Goldfinch,Dandelion,Marigold,Sulfur,Citrine,Forsythia,Yield Sign,Banana Slug,Sticky Note/post-it,Egg Noodles']},
+{n:'Musical instruments',t:['Piano,Guitar,Drum,Violin,Flute,Trumpet','Saxophone/sax,Cello,Clarinet,Harp,Ukulele,Bass/bass guitar,Trombone,Harmonica,Keyboard,Recorder','Tuba,Oboe,Banjo,Accordion,Xylophone,Mandolin,Viola,Tambourine,Bagpipes,French Horn,Organ,Triangle,Synthesizer','Bassoon,Sitar,Didgeridoo,Theremin,Harpsichord,Piccolo,Marimba,Kazoo,Lute,Zither,Glockenspiel,Bongos,Cajon,Tabla,Koto,Erhu,Oud,Hurdy-gurdy,Steel Drum/steelpan']},
+{n:'Sports',t:['Soccer,Football,Basketball,Baseball,Tennis,Golf,Hockey/ice hockey','Volleyball,Swimming,Boxing,Rugby,Cricket,Badminton,Wrestling,Skiing,Track/track and field/running','Lacrosse,Table Tennis/ping pong,Bowling,Surfing,Cycling,Fencing,Archery,Gymnastics,Softball,Skateboarding,Snowboarding,Pickleball,Rowing','Curling,Hurling,Polo,Water Polo,Kabaddi,Sepak Takraw,Jai Alai,Biathlon,Bobsled/bobsleigh,Luge,Skeleton,Handball,Squash,Korfball,Croquet,Bandy,Netball']},
+{n:'Things with wheels',t:['Car,Bicycle/bike,Bus,Truck,Motorcycle/motorbike,Skateboard','Train,Scooter,Wheelchair,Shopping Cart,Wagon,Tractor,Stroller/pram','Wheelbarrow,Roller Skates,Suitcase,Tricycle,Office Chair,Unicycle,Forklift,Golf Cart,Ambulance,Fire Truck','Rickshaw,Segway,Penny-farthing,Gurney,Hand Truck/dolly,Chariot,Pizza Cutter,Hamster Wheel,Roulette Wheel,Mars Rover/rover,Potter\'s Wheel,Paint Roller']},
+{n:'Ocean animals',t:['Shark,Whale,Dolphin,Octopus,Fish,Jellyfish','Squid,Crab,Lobster,Starfish/sea star,Seal,Sea Turtle/turtle,Stingray,Clownfish,Orca/killer whale,Seahorse','Eel,Walrus,Manatee,Sea Lion,Swordfish,Barracuda,Shrimp,Coral,Sea Urchin,Pufferfish,Narwhal,Tuna,Beluga','Nudibranch,Hagfish,Anglerfish,Dugong,Cuttlefish,Krill,Sea Cucumber,Lamprey,Oarfish,Sunfish/mola,Blobfish,Isopod,Vampire Squid,Siphonophore,Sea Pig']},
+{n:'Pizza toppings',t:['Pepperoni,Cheese/mozzarella,Mushroom,Sausage,Onion','Olive,Pineapple,Bacon,Ham,Green Pepper/bell pepper/pepper,Spinach,Tomato','Jalapeno,Anchovy,Chicken,Basil,Garlic,Artichoke,Feta,Salami,Meatball','Prosciutto,Arugula/rocket,Caper,Fig,Egg,Corn,Truffle,Clam,Potato,Eggplant/aubergine,Kale,Pesto,Ricotta,Hot Honey/honey']},
+{n:'Body parts',t:['Head,Arm,Leg,Hand,Foot/feet,Eye,Nose,Mouth,Ear','Finger,Toe,Knee,Elbow,Shoulder,Neck,Heart,Brain,Stomach,Chin,Hair','Ankle,Wrist,Liver,Lung,Kidney,Eyebrow,Eyelash,Thumb,Hip,Spine,Tongue,Skin','Pancreas,Spleen,Femur,Clavicle/collarbone,Uvula,Philtrum,Sternum,Tibia,Earlobe,Appendix,Gallbladder,Patella/kneecap,Cochlea,Septum,Diaphragm']},
+{n:'Things that fly',t:['Bird,Airplane/plane,Helicopter,Kite,Butterfly','Bee,Drone,Eagle,Rocket,Balloon,Hot Air Balloon,Fly,Mosquito,Bat','Dragonfly,Frisbee,Paper Airplane,Blimp,Glider,Parrot,Owl,Moth,Hummingbird,Ladybug,Jet','Flying Squirrel,Flying Fish,Albatross,Zeppelin,Dandelion Seed,Boomerang,Pterodactyl,Paraglider,Gyrocopter,Hang Glider,Colugo/flying lemur,Sugar Glider,Maple Seed']},
+{n:'Vegetables',t:['Carrot,Broccoli,Potato,Tomato,Lettuce,Corn,Onion','Cucumber,Spinach,Pepper/bell pepper,Pea,Celery,Cabbage,Cauliflower,Green Bean,Zucchini/courgette','Asparagus,Eggplant/aubergine,Kale,Radish,Beet/beetroot,Mushroom,Sweet Potato,Brussels Sprout,Artichoke,Leek,Squash,Pumpkin','Kohlrabi,Okra,Jicama,Parsnip,Rutabaga/swede,Turnip,Fennel,Bok Choy,Daikon,Celeriac,Chard/swiss chard,Taro,Salsify,Romanesco,Watercress,Endive']},
+{n:'US states',t:['California,Texas,Florida,New York','Ohio,Hawaii,Alaska,Washington,Georgia,Illinois,Arizona,Nevada,Colorado,Michigan,North Carolina,New Jersey','Oregon,Utah,Virginia,Tennessee,Louisiana,Pennsylvania,Massachusetts,Minnesota,Kentucky,Alabama,South Carolina,Wisconsin,Missouri,Indiana,Maryland,Connecticut','Delaware,Rhode Island,Vermont,Wyoming,North Dakota,South Dakota,Montana,Idaho,New Hampshire,Maine,Nebraska,Kansas,Oklahoma,Arkansas,Iowa,Mississippi,West Virginia,New Mexico']},
+{n:'Breakfast foods',t:['Egg,Pancake,Bacon,Cereal,Toast,Waffle','Oatmeal/porridge,Bagel,Sausage,Yogurt,Muffin,French Toast,Hash Brown,Omelette/omelet,Fruit','Croissant,Granola,Smoothie,Biscuits and Gravy,Breakfast Burrito,Grits,Donut/doughnut,Avocado Toast,Crepe','Shakshuka,Congee,Chilaquiles,Huevos Rancheros,Eggs Benedict,Kedgeree,Black Pudding,Scrapple,Dosa,Muesli,Kipper,Poha,Menemen']}
+];
+const PTS=[0,10,25,50,100],TN=['','Common','Uncommon','Rare','Long shot'],EM=['','⬜','🟦','🟪','🟨'],ROUNDS=5,SECS=30;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+const build=c=>{const m=new Map(),list=[];c.t.forEach((str,i)=>str.split(',').forEach(e=>{const al=e.split('/').map(x=>x.trim()),id=list.length;list.push({d:al[0],tier:i+1});al.forEach(a=>m.set(norm(a),id))}));return{n:c.n,m,list}};
+const look=(b,raw)=>{const n=norm(raw);if(!n)return -1;for(const k of[n,n.replace(/es$/,''),n.replace(/s$/,''),n+'s'])if(b.m.has(k))return b.m.get(k);return -1};
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const shuffle=(arr,r)=>{const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const now=new Date(),DAY=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(2026,10,1))/864e5)+1;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+$('dayLbl').textContent='#'+DAY;
+const show=id=>['start','game','sum','end','pay'].forEach(s=>$(s).hidden=s!==id);
+
+// ---- $1 unlimited unlock ----
+// PAY_URL: paste your Stripe Payment Link (or Gumroad / Lemon Squeezy checkout link) here.
+const PAY_URL='https://buy.stripe.com/test_9B614m25t1iM3IHaZ13F600';
+// SHA-256 of the unlock code buyers see on their receipt / thank-you page.
+const UNLOCK_HASH='8d5721534b53b5aa432767c0f3c7e954078d8a08d42cabe88103e406ffc9bc46';
+const FREE_PRACTICE=3;
+const isPro=()=>store.get('fuse-pro')===true;
+const pracUsed=()=>store.get('fuse-prac-'+DAY)||0;
+function refreshPractice(){
+  const pro=isPro(),left=Math.max(0,FREE_PRACTICE-pracUsed());
+  $('proBadge').hidden=!pro;
+  $('playPractice').textContent=pro?'Unlimited practice':left?`Practice (${left} free left today)`:'Practice: go unlimited';
+  $('againBtn').textContent=pro||left?'Practice round':'Go unlimited for $1';
+}
+function practice(){
+  if(isPro()){newGame(false);return}
+  const used=pracUsed();
+  if(used<FREE_PRACTICE){store.set('fuse-prac-'+DAY,used+1);refreshPractice();newGame(false)}
+  else openPay();
+}
+function openPay(){
+  $('payMsg').textContent='';$('payMsg').className='fb';$('code').value='';
+  const b=$('buyLink');
+  if(PAY_URL){b.href=PAY_URL;b.onclick=null}
+  else{b.href='#';b.onclick=e=>{e.preventDefault();$('payMsg').textContent='Checkout is not connected yet. The owner needs to add a payment link.';$('payMsg').className='fb bad'}}
+  show('pay');
+}
+async function sha(s){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('codeForm').addEventListener('submit',async e=>{
+  e.preventDefault();const c=$('code').value.trim().toUpperCase();if(!c)return;
+  let ok=false;try{ok=(await sha(c))===UNLOCK_HASH}catch(err){}
+  if(ok){store.set('fuse-pro',true);refreshPractice();$('payMsg').textContent='Unlocked! Unlimited practice is yours.';$('payMsg').className='fb';setTimeout(()=>{newGame(false)},900)}
+  else{$('payMsg').textContent="That code didn't work. Check it against your receipt.";$('payMsg').className='fb bad'}
+});
+$('payBack').addEventListener('click',()=>{refreshPractice();show('start')});
+
+let S=null,tick=null;
+function newGame(daily){
+  const r=rng(daily?DAY*7919:Math.floor(Math.random()*1e9));
+  S={daily,cats:shuffle(CATS,r).slice(0,ROUNDS).map(build),r:0,res:[]};
+  startRound();
+}
+function potVal(){const base=S.found.reduce((s,id)=>s+PTS[S.b.list[id].tier],0),n=S.found.length,mult=n?1+.5*(n-1):0;return{base,mult,v:Math.round(base*mult)}}
+function startRound(){
+  S.b=S.cats[S.r];S.found=[];S.end=performance.now()+SECS*1000;S.over=false;
+  $('rLbl').textContent=`Round ${S.r+1} of ${ROUNDS}`;$('modeLbl').textContent=S.daily?'Daily #'+DAY:'Practice';
+  $('prompt').textContent='Name '+S.b.n.toLowerCase();
+  $('found').innerHTML='';$('fb').textContent='';$('fb').className='fb';$('game').classList.remove('boom','hot');
+  $('ans').value='';renderPot();show('game');setTimeout(()=>$('ans').focus(),50);
+  clearInterval(tick);tick=setInterval(frame,100);frame();
+}
+function frame(){
+  const left=Math.max(0,(S.end-performance.now())/1000),pct=left/SECS;
+  const w=$('fusebox').clientWidth-58;$('fuse').style.width=(pct*w)+'px';$('spark').style.left=(pct*w)+'px';
+  $('secs').textContent=left.toFixed(1)+'s';$('game').classList.toggle('hot',left<8&&S.found.length>0);
+  if(left<=0&&!S.over)endRound(false);
+}
+function renderPot(){
+  const p=potVal();$('pot').textContent=p.v;
+  $('potSub').textContent=S.found.length?`${p.base} pts × ${p.mult.toFixed(1)} multiplier`:'Name your first answer to light the pot';
+  $('bankBtn').disabled=!S.found.length;$('bankBtn').textContent=S.found.length?`Bank ${p.v}`:'Bank it';
+}
+function fb(msg,bad){const f=$('fb');f.textContent=msg;f.className='fb'+(bad?' bad':'');if(bad){const i=$('ans');i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake')}}
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();if(!S||S.over)return;const v=$('ans').value.trim();if(!v)return;
+  const id=look(S.b,v);
+  if(id<0){S.end-=2000;fb(`"${v}" isn't on the list. −2s`,true)}
+  else if(S.found.includes(id)){fb('Already got that one',true)}
+  else{S.found.push(id);const it=S.b.list[id];fb(`+${PTS[it.tier]} ${TN[it.tier]}!`);
+    $('found').insertAdjacentHTML('beforeend',`<span class="chip c${it.tier}">${esc(it.d)} <i>${PTS[it.tier]}</i></span>`);renderPot()}
+  $('ans').value='';$('ans').focus();
+});
+$('bankBtn').addEventListener('click',()=>{if(S&&!S.over&&S.found.length)endRound(true)});
+function endRound(ok){
+  S.over=true;clearInterval(tick);const p=potVal(),best=S.found.reduce((m,id)=>Math.max(m,S.b.list[id].tier),0);
+  S.res.push({n:S.b.n,ok,score:ok?p.v:0,cnt:S.found.length,best});
+  const go=()=>{
+    $('sumT').textContent=ok?`Banked ${p.v}!`:(S.found.length?`BOOM. ${p.v} gone.`:'Fizzled out');
+    $('sumP').textContent=ok?`${S.found.length} answer${S.found.length>1?'s':''} at ×${p.mult.toFixed(1)}.`:(S.found.length?'The fuse burned out before you banked. Push your luck a little less next time.':'No answers this round.');
+    const miss=shuffle(S.b.list.filter((x,i)=>x.tier===4&&!S.found.includes(i)),Math.random).slice(0,4);
+    $('missed').innerHTML=miss.map(x=>`<span class="chip c4">${esc(x.d)}</span>`).join('');
+    $('nextBtn').textContent=S.r<ROUNDS-1?'Next round':'See final score';show('sum');$('nextBtn').focus();
+  };
+  if(!ok&&S.found.length){$('game').classList.add('boom');setTimeout(go,600)}else go();
+}
+$('nextBtn').addEventListener('click',()=>{S.r++;if(S.r<ROUNDS)startRound();else finish()});
+function finish(){
+  const total=S.res.reduce((s,x)=>s+x.score,0);
+  if(S.daily){
+    store.set('fuse-'+DAY,{res:S.res,total});
+    const st=store.get('fuse-stats')||{played:0,streak:0,best:0,last:0};
+    st.played++;st.streak=st.last===DAY-1?st.streak+1:1;st.best=Math.max(st.best,total);st.last=DAY;store.set('fuse-stats',st);
+  }
+  renderEnd(S.res,total,S.daily);
+}
+function shareText(res,total){return `FUSE #${DAY} · ${total} pts\n${res.map(x=>x.ok?EM[x.best]:'💥').join('')}\nName it. Push it. Bank it.`}
+function renderEnd(res,total,daily){
+  $('endLbl').textContent=daily?`Daily fuse #${DAY}`:'Practice round';$('total').textContent=total;
+  $('resRows').innerHTML=res.map(x=>`<tr><td>${esc(x.n)}</td><td>${x.ok?`${x.cnt} banked`:(x.cnt?'Blew up':'Fizzled')}</td><td>${x.score}</td></tr>`).join('');
+  const st=store.get('fuse-stats');
+  $('stats').innerHTML=st?[['Played',st.played],['Streak',st.streak],['Best',st.best]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join(''):'';
+  $('stats').hidden=!st;
+  $('shareBtn').hidden=!daily;$('shareBtn').onclick=async()=>{try{await navigator.clipboard.writeText(shareText(res,total));$('shareBtn').textContent='Copied!'}catch(e){$('shareBtn').textContent='Copy blocked'}setTimeout(()=>$('shareBtn').textContent='Copy result',1800)};
+  const t=new Date();t.setHours(24,0,0,0);const ms=t-Date.now();
+  $('nextIn').textContent=`Next daily fuse in ${Math.floor(ms/36e5)}h ${Math.floor(ms/6e4)%60}m.`;
+  show('end');
+}
+const done=store.get('fuse-'+DAY);
+if(done){$('doneNote').hidden=false;$('playDaily').textContent="See today's result"}
+$('playDaily').addEventListener('click',()=>{const d=store.get('fuse-'+DAY);d?renderEnd(d.res,d.total,true):newGame(true)});
+$('playPractice').addEventListener('click',practice);
+$('againBtn').addEventListener('click',practice);
+refreshPractice();
+}
+</script>
+</body>
+</html>
